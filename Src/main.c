@@ -23,6 +23,7 @@
 #define GPIOC_OTYPER   (*(volatile uint32_t *)0x40020804)
 #define GPIOC_OSPEEDR  (*(volatile uint32_t *)0x40020808)
 #define GPIOC_PUPDR    (*(volatile uint32_t *)0x4002080C)
+#define GPIOC_ODR      (*(volatile uint32_t *)0x40020814)
 #define GPIOC_BSRR     (*(volatile uint32_t *)0x40020818)
 
 #define GPIOA_MODER    (*(volatile uint32_t *)0x40020000)
@@ -49,15 +50,37 @@ int main(void)
 
 	GPIOA_OTYPER  &= ~(1U << 0);
 	GPIOA_PUPDR   &= ~(3U << 0);
-	GPIOA_PUPDR   |= (1U << 0);
+	GPIOA_PUPDR   |=  (1U << 0);
 
+
+
+	uint32_t prev = 1;
+	uint32_t blinkstate = 1;
+	uint32_t ticks = 0;
 
     /* Loop forever */
 	for(;;){
-		if(GPIOA_IDR & 1U){
-			GPIOC_BSRR = (1U << 13);
+
+		uint32_t now = GPIOA_IDR & 1;
+
+		if(prev == 1 && now == 0){ /* Target edge instead of level*/
+			blinkstate ^= 1;
+		}
+
+		prev = now;
+
+		if(blinkstate){
+			if(ticks > 50000){ /*Count loop passes instead of using delay(), so PA0 is read on every pass*/
+				GPIOC_ODR ^= (1U << 13);
+				ticks = 0;
+			}else{
+				ticks++;
+			}
 		}else{
-			GPIOC_BSRR = (1U << 29);
-		};
-	};
+			GPIOC_BSRR = (1U << 13);
+			ticks = 0;
+		}
+
+
+	}
 }
